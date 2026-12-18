@@ -4,10 +4,10 @@
 # matrix (9 cells). Each cell:
 #   1. checks out the repo
 #   2. sets up Python at the matrix version
-#   3. installs numpy and pytest from manuscript-v2-reproducibility/requirements.txt
+#   3. installs pytest (exact pins) from manuscript-v2-reproducibility/requirements.txt
 #   4. runs audit_tests_v2.py and diffs against reference_output.txt
 #      (acceptance: zero diff, i.e. bit-identical output)
-#   5. runs the pytest harness (acceptance: all 87 tests green)
+#   5. runs the pytest harness (acceptance: all tests green; 107 cases)
 #
 # Failure of any cell indicates a reproducibility regression that must be
 # investigated before any release. v2-publication acceptance is 9-of-9 green.

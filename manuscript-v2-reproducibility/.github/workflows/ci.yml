@@ -4,7 +4,7 @@
 # matrix (9 cells). Each cell:
 #   1. checks out the repo
 #   2. sets up Python at the matrix version
-#   3. installs numpy and pytest from requirements.txt
+#   3. installs pytest (exact pins) from requirements.txt
 #   4. runs audit_tests_v2.py and diffs against reference_output.txt
 #      (acceptance: zero diff, i.e. bit-identical output)
 #   5. runs the pytest harness (acceptance: all tests green)

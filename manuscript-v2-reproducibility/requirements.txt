@@ -1,17 +1,19 @@
 # Reproducibility test suite dependencies for Manuscript v2.
 #
-# The main test script (audit_tests_v2.py) uses ONLY the Python standard
-# library (math, sys). It runs without any external dependency.
+# audit_tests_v2.py uses ONLY the Python standard library (math, sys,
+# collections). The pytest harness in tests/ also uses only the standard
+# library (math, decimal, fractions, itertools, subprocess) plus pytest.
 #
-# numpy is required only for the pytest harness in tests/, which uses
-# numpy idioms in some assertions for clarity. Any numpy >= 1.26 works
-# (the API surface used is stable since 1.x).
+# numpy is NOT used anywhere in this suite. Earlier versions of this file
+# listed "numpy>=1.26" although no file imported it; it has been removed.
 #
-# pytest is required only for running the per-test acceptance suite.
-#
-# Pin to known-good lower bounds; upper bounds are open to allow future
-# environments. The acceptance test (diff against reference_output.txt)
-# validates that future versions still produce bit-identical output.
+# Exact pins: pytest and its runtime dependencies at the versions this suite
+# was verified with (Python 3.12.10, Windows; see README). colorama is only
+# installed on Windows, as pytest itself requires. exceptiongroup and tomli
+# are not needed on Python >= 3.11, the oldest version CI runs.
 
-numpy>=1.26
-pytest>=7.0
+pytest==8.3.3
+pluggy==1.6.0
+iniconfig==2.3.0
+packaging==24.2
+colorama==0.4.6; sys_platform == "win32"
