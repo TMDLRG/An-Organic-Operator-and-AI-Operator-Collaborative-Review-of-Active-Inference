@@ -36,6 +36,10 @@ History.
       - Test 8: v1 reported max residual < 6e-17. Standard double-precision
         arithmetic gives 1.11e-16 = 2^-53. v2 uses the threshold "< 5e-16"
         (4-eps safety margin).
+    After the v0.1.0 release (Zenodo 10.5281/zenodo.19785799) one printed
+    value changed and reference_output.txt was regenerated: the Test 9
+    verdict printed a hard-coded "3.276 nats"; it now prints the computed
+    difference, 3.275 nats (3.2754...). No other output line changed.
 
 Usage.
     python audit_tests_v2.py             # run all tests; print to stdout
@@ -714,7 +718,8 @@ def run_test9():
     print(f"  Standard form matches Test 1: {matches}")
     print()
     print("  Verdict: a single missing minus sign in Eqn B-1 inverts the sign and")
-    print("           magnitude of F by 3.276 nats and breaks the bound F >= L.")
+    print(f"           magnitude of F by {F_correct - F_unrepaired:.3f} nats "
+          f"and breaks the bound F >= L.")
     print("           Adding the minus sign and renaming the symbol U[q] repairs.")
     print("           Class A. Note Layer-2 caveat: the v1/Maren PDF may contain")
     print("           a minus sign that the text extraction lost; settling this")

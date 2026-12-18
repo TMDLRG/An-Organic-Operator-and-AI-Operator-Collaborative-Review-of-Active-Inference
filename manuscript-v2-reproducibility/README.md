@@ -55,7 +55,7 @@ docker run --rm v2-audit-tests
 | 6 | $L(s, a, r)$ expansion | iid surprisal ≠ literal repeated-term expansion (3.4780 ≠ 1.8553 nats for the cited example) | A |
 | 7 | Measure transformation | $\mathbb{E}_\eta[\eta^2] = 1 \neq 13 = \mathbb{E}_r[r^2]$ for $r = 2\eta + 3$; rename without Jacobian is invalid | A |
 | 8 | Markov-blanket CI | $\eta \perp\!\!\!\perp r \mid (s, a)$ holds to machine precision (max residual $\sim 10^{-16}$) | A |
-| 9 | Appendix B sign | One missing minus sign inverts $F$ by 3.276 nats; standard form matches Test 1 exactly | A |
+| 9 | Appendix B sign | One missing minus sign inverts $F$ by 3.275 nats (3.2754; v0.1.0 printed 3.276, see below); standard form matches Test 1 exactly | A |
 | 10 | Bethe vs. $F[q]$ | Generic Bethe cluster-expansion free energy and active-inference $F[q]$ take different values at analogous configurations; structural similarity ≠ derivational equivalence | C (illustration); underlying Kikuchi/Bethe is A |
 | 11 | Complexity-Accuracy form | $F[q] = D_\mathrm{KL}(q\|p(\eta\|m)) - \mathbb{E}_q[\ln p(y\|\eta,m)]$ — the third form of Eqn 2.5 — agrees with Forms 1 and 2 to floating-point precision on both discrete and Gaussian models. Added in Phase P2. | A |
 
@@ -88,6 +88,17 @@ The correct value is **3.4780 nats**. The v1 number was an arithmetic error. The
 ### Test 8 — corrected from v1's stated `< 6e-17` to `< 5e-16`
 
 v1 (Manuscript_Draft_v1.md Chapter 6.4 / Appendix C.8) claimed max residual `< 6 × 10⁻¹⁷`. Standard IEEE 754 double-precision arithmetic on this construction yields `1.11 × 10⁻¹⁶ = 2⁻⁵³`, which is one machine epsilon. v1's specific bound is too tight under standard floating-point arithmetic; v2 uses `< 5 × 10⁻¹⁶` (4-eps safety margin).
+
+## Reference output changed after v0.1.0
+
+`reference_output.txt` was regenerated once after the v0.1.0 release ([10.5281/zenodo.19785799](https://doi.org/10.5281/zenodo.19785799), which is archived and does not change). One line differs:
+
+```
+-           magnitude of F by 3.276 nats and breaks the bound F >= L.
++           magnitude of F by 3.275 nats and breaks the bound F >= L.
+```
+
+The Test 9 verdict printed a hard-coded `3.276`. The difference it describes, $F_\text{standard} - F_\text{B-1 as written} = 0.944576 - (-2.330870)$, is 3.2754, which rounds to 3.275. The line now prints the computed value. Every other line of the output is unchanged.
 
 ---
 
