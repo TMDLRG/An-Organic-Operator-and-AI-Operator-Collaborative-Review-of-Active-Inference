@@ -1,6 +1,6 @@
 # Fully reproducible execution environment for the v2 audit test suite.
 #
-# Build:
+# Build (from this folder, manuscript-v2-reproducibility/):
 #     docker build -t v2-audit-tests .
 #
 # Run all tests with reference-output diff:
@@ -9,9 +9,11 @@
 # Run pytest harness:
 #     docker run --rm v2-audit-tests pytest tests/ -v
 #
-# This image is pinned to a specific Python and numpy version. Bit-identical
-# output is guaranteed across host architectures (x86-64, arm64) because all
-# tests use IEEE 754 double-precision math.scalar operations (no BLAS).
+# This image pins Python (python:3.12.10-slim) and, through requirements.txt,
+# the exact pytest version and its dependencies. The suite does not use
+# numpy. Bit-identical output is expected across host architectures
+# (x86-64, arm64) because all tests use IEEE 754 double-precision scalar
+# operations from the standard library (no BLAS).
 
 FROM python:3.12.10-slim
 

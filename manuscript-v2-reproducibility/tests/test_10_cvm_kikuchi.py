@@ -8,105 +8,124 @@ but they are different functionals on different objects.
 A full CVM-vs-F[q] comparison would require implementing Maren's specific
 configuration-variable apparatus (x_i, y_i, w_i, z_i with degeneracy
 weights beta_i, gamma_i) from SOURCE A Appendix C; that is out of scope
-for this audit. The structural-distinctness conclusion is unaffected
-by which specific Kikuchi formulation is used.
+for this audit.
 
 Setup:
     h = exp(2 * epsilon_1) = 1.2  (from Maren Sec 8 example)
     Equiprobable single-site marginals: p(A) = p(B) = 0.5
     Equiprobable pair marginals: p(AA) = p(AB) = p(BA) = p(BB) = 0.25
 
-Bethe free energy (per pair, in nats):
+Bethe free energy (script's bethe_terms):
     F_bethe = energy - (H_pair - H_site)
     where energy   = -ln(h) * (p_AA + p_BB - p_AB - p_BA)
-          H_pair  = -sum p(pair_state) ln p(pair_state)
-          H_site  = -sum p(site_state) ln p(site_state)
+
+Independent checks (tests/oracle.py): the correlation and energy by
+enumerating the four pair states with spins A = +1, B = -1 and pair weight
+h**(s s'); entropies as exact logarithms; and the whole functional against
+the zero-field 1-D chain. For a chain (a tree) the Bethe free energy is
+exact, so minimising the script's F over pair marginals must give the
+per-site free energy -ln(Z_{n+1} / Z_n) from brute-force enumeration,
+-ln(h + 1/h) = -0.709676.
 """
 
 import math
+from fractions import Fraction
+
 import pytest
 
-H = 1.2
-P_A = 0.5
-P_B = 0.5
-P_AA = P_AB = P_BA = P_BB = 0.25
+import audit_tests_v2 as script
+
+from . import oracle
+
+PUBLISHED_SITE = (script.p_A, script.p_B)
+PUBLISHED_PAIR = (script.p_AA, script.p_AB, script.p_BA, script.p_BB)
+CORRELATED_PAIR = (0.4, 0.1, 0.1, 0.4)
+PAIRS = {"published_uniform": PUBLISHED_PAIR, "correlated": CORRELATED_PAIR}
+UNIFORM_Q = (0.5, 0.5)
 
 
-def correlation():
-    return P_AA + P_BB - P_AB - P_BA
+def published():
+    return script.bethe_terms(script.h, PUBLISHED_SITE, PUBLISHED_PAIR)
 
 
-def energy_bethe():
-    return -math.log(H) * correlation()
+def site_of(pair):
+    return (pair[0] + pair[1], pair[2] + pair[3])
 
 
-def H_pair():
-    return -(P_AA * math.log(P_AA) + P_AB * math.log(P_AB)
-             + P_BA * math.log(P_BA) + P_BB * math.log(P_BB))
+def golden_section_min(f, lo, hi, iterations=200):
+    inv_phi = (math.sqrt(5) - 1) / 2
+    a, b = lo, hi
+    c, d = b - inv_phi * (b - a), a + inv_phi * (b - a)
+    for _ in range(iterations):
+        if f(c) < f(d):
+            b = d
+        else:
+            a = c
+        c, d = b - inv_phi * (b - a), a + inv_phi * (b - a)
+    return (a + b) / 2
 
 
-def H_site():
-    return -(P_A * math.log(P_A) + P_B * math.log(P_B))
+@pytest.mark.parametrize("name", list(PAIRS))
+def test_correlation_matches_spin_expectation(name):
+    """correlation = E[s s'] over pair states: 0 at the published uniform marginals.
+
+    Replaces test_correlation_zero_under_uniform, which checked 0.25+0.25-0.25-0.25 == 0.
+    """
+    pair = PAIRS[name]
+    t = script.bethe_terms(script.h, site_of(pair), pair)
+    assert t.correlation == pytest.approx(oracle.spin_correlation(pair), abs=1e-12)
 
 
-def F_bethe():
-    return energy_bethe() - (H_pair() - H_site())
+@pytest.mark.parametrize("name", list(PAIRS))
+def test_energy_matches_pair_enumeration(name):
+    """energy = E_p[-ln weight] with weight h (aligned) or 1/h (anti-aligned): 0 at the published point.
 
-
-# Active-inference F[q] from Test 1 model, uniform q.
-P_ETA = (0.3, 0.7)
-P_Y1_GIVEN_ETA = (0.2, 0.9)
-
-
-def F_active_inference_uniform_q():
-    q = (0.5, 0.5)
-    energy = sum(q[i] * (-math.log(P_Y1_GIVEN_ETA[i] * P_ETA[i])) for i in range(2))
-    H_q = -sum(qi * math.log(qi) for qi in q)
-    return energy - H_q
-
-
-def test_correlation_zero_under_uniform():
-    """Equiprobable pair states give zero net correlation."""
-    assert correlation() == 0.0
-
-
-def test_energy_zero_at_zero_correlation():
-    assert energy_bethe() == 0.0
+    Replaces test_energy_zero_at_zero_correlation, which checked -ln(1.2) * 0 == 0.
+    """
+    pair = PAIRS[name]
+    t = script.bethe_terms(script.h, site_of(pair), pair)
+    assert t.energy == pytest.approx(oracle.pair_energy(Fraction("1.2"), pair), abs=1e-12)
 
 
 def test_pair_entropy_value():
     """H_pair = ln(4) for 4 equiprobable states."""
-    assert H_pair() == pytest.approx(math.log(4), abs=1e-12)
+    assert published().H_pair == pytest.approx(float(oracle.ln(4)), abs=1e-12)
 
 
 def test_site_entropy_value():
     """H_site = ln(2) for 2 equiprobable states."""
-    assert H_site() == pytest.approx(math.log(2), abs=1e-12)
+    assert published().H_site == pytest.approx(float(oracle.ln(2)), abs=1e-12)
 
 
 def test_bethe_F_value():
     """F_bethe = 0 - (ln 4 - ln 2) = -ln 2."""
-    assert F_bethe() == pytest.approx(-math.log(2), abs=1e-12)
+    assert published().F == pytest.approx(-float(oracle.ln(2)), abs=1e-12)
 
 
 def test_active_inference_F_value():
-    """F[q] for the toy with uniform q is 0.945 (matches Test 1)."""
-    assert F_active_inference_uniform_q() == pytest.approx(
-        0.9445759076183523, abs=1e-12
-    )
+    """F[q] for the toy with uniform q is 0.945 (F's definition, Test 1 model)."""
+    assert script.F_form1(UNIFORM_Q) == pytest.approx(oracle.free_energy(UNIFORM_Q), abs=1e-12)
 
 
 def test_two_functionals_take_different_values():
-    """The whole point: F_bethe != F[q] at analogous 'uniform' configurations."""
-    f_b = F_bethe()
-    f_a = F_active_inference_uniform_q()
-    assert abs(f_b - f_a) > 1.0  # they differ by > 1 nat
+    """F_bethe != F[q] at analogous 'uniform' configurations: they differ by 1.637723 nats."""
+    gap = abs(published().F - script.F_form1(UNIFORM_Q))
+    assert gap == pytest.approx(oracle.free_energy(UNIFORM_Q) + float(oracle.ln(2)), abs=1e-12)
+    assert gap > 1.0
 
 
-def test_both_have_energy_minus_entropy_structure():
-    """Both functionals decompose as energy - entropy contribution."""
-    # F_bethe = energy_bethe - (H_pair - H_site)  -- entropy correction term
-    f_b_decomp = energy_bethe() - (H_pair() - H_site())
-    assert f_b_decomp == pytest.approx(F_bethe(), abs=1e-12)
-    # F_active = E_q[-ln p] - H[q]  -- analogous structure
-    # Already validated in test_01.
+def test_bethe_functional_minimum_is_exact_chain_free_energy():
+    """Minimising the script's F_bethe over symmetric pair marginals gives the exact
+    per-site free energy of the zero-field 1-D chain (brute-force enumeration).
+
+    Replaces test_both_have_energy_minus_entropy_structure, which compared an
+    expression with itself. A wrong energy convention or entropy correction moves
+    this minimum.
+    """
+    def F_of(c):
+        pair = ((1 + c) / 4, (1 - c) / 4, (1 - c) / 4, (1 + c) / 4)
+        return script.bethe_terms(script.h, (0.5, 0.5), pair).F
+
+    c_min = golden_section_min(F_of, -0.99, 0.99)
+    exact = oracle.chain_free_energy_per_site(Fraction("1.2"))   # -ln(1.2 + 1/1.2)
+    assert F_of(c_min) == pytest.approx(exact, abs=1e-10)

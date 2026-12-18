@@ -5,68 +5,94 @@ eliminate the RNG-version dependency that caused the audit to surface a
 discrepancy in v1.
 
 The data vector (0, 1, 1, 1, 0) has 3 ones and 2 zeros.
-With p(y=1) = 0.7, the iid surprisal is:
+With p(y=1) = 0.7 (so p(y=0) = 0.3), the iid surprisal is:
 
-    -sum_i ln p(y_i) = 2 * (-ln 0.7) + 3 * (-ln 0.7)... no, recompute:
-                     = 2 * (-ln 0.3) + 3 * (-ln 0.7)     (zeros use p(y=0)=0.3)
+    -sum_i ln p(y_i) = 2 * (-ln 0.3) + 3 * (-ln 0.7)
                      = 2 * 1.20397 + 3 * 0.35667
-                     = 2.40795 + 1.07002
                      = 3.47797
 
 Critical reproducibility note:
     v1 manuscript and prior audit Test Notes both reported 3.456 for this
     sample. That number is arithmetically incorrect. The correct value is
-    3.4780. The error was not caught in either prior session.
+    3.4780.
+
+Known inconsistency (documented, not fixed): the report's literal form
+-I ln p(y=1) uses p(y=1) = 0.69, the Test 1 marginal, while the data are
+scored with p = 0.7. With the same p the two coincide for all-equal data;
+with 0.69 they do not (1.7834 vs 1.8553 nats). See
+test_literal_form_uses_p_0_69_not_0_7.
+
+The tests use the script's iid_surprisal, per_obs_probs and
+literal_expansion and compare them with 40-digit values from tests/oracle.py.
 """
 
-import math
+import itertools
+from fractions import Fraction
+
 import pytest
 
-# Explicit data vector -- no RNG, no seed dependency.
-Y_DATA = (0, 1, 1, 1, 0)
-P_ONE = 0.7
-P_PER_OBS = tuple(P_ONE if v == 1 else (1 - P_ONE) for v in Y_DATA)
+import audit_tests_v2 as script
+
+from . import oracle
+
+P_ONE = Fraction("0.7")
 
 
-def test_data_vector_composition():
-    """Sanity: 3 ones, 2 zeros."""
-    assert sum(Y_DATA) == 3
-    assert len(Y_DATA) - sum(Y_DATA) == 2
+def test_data_vector_and_per_obs_probs():
+    """The script scores the manuscript's vector: ones get p = 0.7, zeros get 1 - p = 0.3."""
+    assert script.y_data == (0, 1, 1, 1, 0)
+    probs = script.per_obs_probs(script.y_data, script.p_one)
+    assert list(probs) == pytest.approx([0.3, 0.7, 0.7, 0.7, 0.3], abs=1e-15)
 
 
 def test_iid_surprisal_correct_value():
     """The iid surprisal is 3.4780 nats, not 3.456 (v1's number)."""
-    iid_surprisal = -sum(math.log(p) for p in P_PER_OBS)
-    assert iid_surprisal == pytest.approx(3.4779704404680696, abs=1e-12)
-    # Sanity: not the v1 number
-    assert abs(iid_surprisal - 3.456) > 0.02
+    value = script.iid_surprisal(script.y_data, script.p_one)
+    assert value == pytest.approx(oracle.iid_surprisal((0, 1, 1, 1, 0), P_ONE), abs=1e-12)
+    assert abs(value - 3.456) > 0.02
 
 
 def test_literal_expansion_value():
-    """Literal '-I * ln p(y=1)' assumes all I obs are y=1."""
-    # Using the marginal p(y=1) = 0.69 from Maren's running discrete model
-    literal = -5 * math.log(0.69)
-    assert literal == pytest.approx(1.8553184069541604, abs=1e-12)
+    """Literal '-I * ln p(y=1)' with the report's p(y=1) = 0.69."""
+    value = script.literal_expansion(script.I, script.literal_marginal_p)
+    assert value == pytest.approx(oracle.literal(5, Fraction("0.69")), abs=1e-12)
 
 
 def test_iid_surprisal_differs_from_literal():
-    """iid surprisal != literal repeated-term form unless all y_i are equal."""
-    iid = -sum(math.log(p) for p in P_PER_OBS)
-    literal = -5 * math.log(0.69)
-    assert abs(iid - literal) > 1.0  # they differ by ~1.6 nats
+    """The report's two numbers differ by 1.622652 nats."""
+    diff = (script.iid_surprisal(script.y_data, script.p_one)
+            - script.literal_expansion(script.I, script.literal_marginal_p))
+    expected = oracle.iid_surprisal((0, 1, 1, 1, 0), P_ONE) - oracle.literal(5, Fraction("0.69"))
+    assert diff == pytest.approx(expected, abs=1e-12)
+    assert abs(diff) > 1.0
 
 
 def test_decomposition_components():
-    """The iid surprisal equals 2*(-ln 0.3) + 3*(-ln 0.7) by direct decomposition."""
-    iid = -sum(math.log(p) for p in P_PER_OBS)
-    by_decomp = 2 * (-math.log(0.3)) + 3 * (-math.log(0.7))
-    assert iid == pytest.approx(by_decomp, abs=1e-12)
+    """iid surprisal depends on the data only through the counts:
+    -(n0 ln 0.3 + n1 ln 0.7), checked for all 32 binary vectors of length 5."""
+    for data in itertools.product((0, 1), repeat=5):
+        n1 = sum(data)
+        assert script.iid_surprisal(data, script.p_one) == pytest.approx(
+            oracle.count_form(5 - n1, n1, P_ONE), abs=1e-12
+        ), data
 
 
 def test_homogeneous_data_makes_them_coincide():
-    """If all y_i = 1, iid surprisal == literal -I * ln p(y=1)."""
-    homo_data = (1, 1, 1, 1, 1)
-    homo_per_obs = [0.7] * 5
-    iid_homo = -sum(math.log(p) for p in homo_per_obs)
-    literal_homo = -5 * math.log(0.7)
-    assert iid_homo == pytest.approx(literal_homo, abs=1e-12)
+    """If all y_i = 1 and the SAME p is used, iid surprisal == literal -I * ln p."""
+    homo = (1, 1, 1, 1, 1)
+    iid = script.iid_surprisal(homo, script.p_one)
+    assert iid == pytest.approx(script.literal_expansion(5, script.p_one), abs=1e-12)
+    assert iid == pytest.approx(oracle.literal(5, P_ONE), abs=1e-12)   # 1.7833747
+
+
+def test_literal_form_uses_p_0_69_not_0_7():
+    """Documents a mismatch: the report's literal form uses p = 0.69 while the data use 0.7,
+    so even all-equal data do not reproduce the printed 1.8553 (measured: 1.7834).
+    Update this test if the author changes literal_marginal_p."""
+    assert script.literal_marginal_p == 0.69 and script.p_one == 0.7
+    homo_iid = script.iid_surprisal((1, 1, 1, 1, 1), script.p_one)
+    printed_literal = script.literal_expansion(script.I, script.literal_marginal_p)
+    assert printed_literal - homo_iid == pytest.approx(
+        oracle.literal(5, Fraction("0.69")) - oracle.literal(5, P_ONE), abs=1e-12
+    )
+    assert printed_literal - homo_iid == pytest.approx(0.0719437, abs=1e-7)

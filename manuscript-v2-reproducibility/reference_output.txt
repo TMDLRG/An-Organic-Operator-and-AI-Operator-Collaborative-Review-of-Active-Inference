@@ -159,7 +159,7 @@ TEST 9
   Standard form matches Test 1: True
 
   Verdict: a single missing minus sign in Eqn B-1 inverts the sign and
-           magnitude of F by 3.276 nats and breaks the bound F >= L.
+           magnitude of F by 3.275 nats and breaks the bound F >= L.
            Adding the minus sign and renaming the symbol U[q] repairs.
            Class A. Note Layer-2 caveat: the v1/Maren PDF may contain
            a minus sign that the text extraction lost; settling this

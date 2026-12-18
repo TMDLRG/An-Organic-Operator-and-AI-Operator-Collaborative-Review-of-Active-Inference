@@ -8,51 +8,52 @@ Setup:
     Then exact posterior = (0, 1) (degenerate).
 
 Acceptance:
-    For q with q(eta=0) > 0, KL diverges: any computation that produces a
-    finite KL is wrong. Implementations should raise an error or return inf.
+    For q with q(eta=0) > 0, KL(q || posterior) = +inf (oracle). The script's
+    kl_discrete must detect this and raise ValueError("Support mismatch ...")
+    rather than return a finite number or fail with a different error. (Plain
+    Python division would raise ZeroDivisionError; the script checks the
+    support first.)
 """
 
 import math
+
 import pytest
 
-P_ETA = (0.3, 0.7)
-P_Y1_GIVEN_ETA = (0.0, 1.0)
-P_Y1 = sum(pe * py for pe, py in zip(P_ETA, P_Y1_GIVEN_ETA))
-EXACT_POST = tuple(P_Y1_GIVEN_ETA[i] * P_ETA[i] / P_Y1 for i in range(2))
+import audit_tests_v2 as script
 
+from . import oracle
 
-def kl_strict(q, p):
-    """KL with strict support check; raises ValueError on mismatch."""
-    total = 0.0
-    for qi, pi in zip(q, p):
-        if qi <= 0:
-            continue
-        if pi <= 0:
-            raise ValueError("Support mismatch: q_i > 0 where p_i = 0")
-        total += qi * math.log(qi / pi)
-    return total
+EXACT_POST_T3 = oracle.posterior(oracle.PRIOR, oracle.LIK_Y1_T3)
 
 
 def test_exact_posterior_is_degenerate():
-    assert EXACT_POST == (0.0, 1.0)
+    assert script.post_t3 == tuple(float(p) for p in EXACT_POST_T3)
+    assert script.post_t3 == (0.0, 1.0)
 
 
 def test_uniform_q_raises_support_mismatch():
     """Uniform q has q(eta=0) = 0.5 > 0 but posterior(eta=0) = 0."""
     q = (0.5, 0.5)
+    assert oracle.kl(q, EXACT_POST_T3) == math.inf
     with pytest.raises(ValueError, match="Support mismatch"):
-        kl_strict(q, EXACT_POST)
+        script.kl_discrete(q, script.post_t3)
 
 
 def test_q_at_posterior_is_zero():
-    """If q matches the degenerate posterior, KL = 0 (no support violation)."""
+    """q equal to the degenerate posterior has KL = 0: the q_i = 0 term must be skipped (0 ln 0 = 0)."""
     q = (0.0, 1.0)
-    assert kl_strict(q, EXACT_POST) == 0.0
+    assert script.kl_discrete(q, script.post_t3) == 0.0
+    # The same zero-mass convention off the posterior: KL((0, 1) || prior) = ln(1 / 0.7).
+    assert script.kl_discrete(q, script.p_eta) == pytest.approx(oracle.kl(q, oracle.PRIOR), abs=1e-12)
 
 
-def test_almost_degenerate_q_finite_KL():
-    """If q is close to but not exactly the posterior, KL is finite."""
-    # q(eta=0) = 1e-10 -- still violates absolute continuity if posterior(eta=0) = 0
+def test_almost_degenerate_q_still_raises():
+    """Any q(eta=0) > 0, however small, gives KL = +inf here; the script must still raise.
+
+    Renamed from test_almost_degenerate_q_finite_KL, whose name claimed a finite
+    KL while its assertion expected an error. The measured behaviour is +inf.
+    """
     q = (1e-10, 1 - 1e-10)
+    assert oracle.kl(q, EXACT_POST_T3) == math.inf
     with pytest.raises(ValueError, match="Support mismatch"):
-        kl_strict(q, EXACT_POST)
+        script.kl_discrete(q, script.post_t3)

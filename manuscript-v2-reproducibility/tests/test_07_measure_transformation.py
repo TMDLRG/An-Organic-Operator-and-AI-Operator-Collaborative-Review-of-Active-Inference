@@ -5,54 +5,92 @@ Setup:
     r = 2 * eta + 3       (deterministic affine transform)
     Then r ~ N(3, 4)      (mean 3, variance 4 = 2^2 * 1)
 
-Acceptance:
-    E[eta^2] = 1 (analytic).
-    E[r^2]   = Var(r) + (E r)^2 = 4 + 9 = 13 (analytic).
-    Without applying the Jacobian d_eta = dr / 2, simply renaming the
-    integration variable from eta to r changes the value of the integral
-    by an order of magnitude.
+The script computes E[eta^2] = 1 and E[r^2] = 13 from Var + mean^2. The tests
+recompute them by quadrature (tests/oracle.py): E[r^2] as the integral of
+(2 eta + 3)^2 against the N(0, 1) density, which does not use r's
+distribution at all.
 
-This is fully deterministic; no Monte Carlo. v1 used MC sampling and
-introduced ~1e-3 noise in these values.
+Change of variables, checked by quadrature over r with the script's inverse
+map eta = (r - 3) / 2 and Jacobian |d eta / d r| = 1/2:
+    with the Jacobian:     integral = 1 = E[eta^2]
+    without the Jacobian:  integral = 2 (measured)
+Dropping the Jacobian changes the integral by the factor |dr / d eta| = 2.
+The 13 in the report is E[r^2], a different integrand, not the effect of a
+missing Jacobian.
 """
 
-import math
 import pytest
 
+import audit_tests_v2 as script
 
-def variance(mean, second_moment):
-    return second_moment - mean ** 2
+from . import oracle
+
+R_RANGE = (3.0 - 28.0, 3.0 + 28.0)   # 14 standard deviations of r ~ N(3, 4)
+
+
+def script_moments():
+    e_eta_sq = script.second_moment(script.T7_ETA_MEAN, script.T7_ETA_VAR)
+    r_mean, r_var = script.affine_gaussian(script.T7_ETA_MEAN, script.T7_ETA_VAR,
+                                           script.T7_A, script.T7_B)
+    return e_eta_sq, r_mean, r_var, script.second_moment(r_mean, r_var)
+
+
+def substituted_integral(with_jacobian):
+    """Integral over r of eta(r)^2 N(eta(r); 0, 1) [* |d eta / d r|]."""
+    def integrand(r):
+        eta = script.eta_from_r(r)
+        value = eta ** 2 * oracle.normal_pdf(eta, 0.0, 1.0)
+        return value * script.T7_JACOBIAN if with_jacobian else value
+    return oracle.integrate(integrand, *R_RANGE)
 
 
 def test_eta_second_moment():
-    """eta ~ N(0, 1) -> E[eta^2] = Var + mean^2 = 1 + 0 = 1."""
-    e_eta = 0.0
-    var_eta = 1.0
-    e_eta_sq = var_eta + e_eta ** 2
-    assert e_eta_sq == 1.0
+    """eta ~ N(0, 1) -> E[eta^2] = 1, by quadrature."""
+    e_eta_sq, _, _, _ = script_moments()
+    assert e_eta_sq == pytest.approx(oracle.expect(lambda x: x * x, 0.0, 1.0), abs=1e-12)
 
 
 def test_r_second_moment():
-    """r = 2 eta + 3 -> r ~ N(3, 4) -> E[r^2] = 4 + 9 = 13."""
-    e_r = 3.0
-    var_r = 4.0
-    e_r_sq = var_r + e_r ** 2
-    assert e_r_sq == 13.0
+    """r = 2 eta + 3 -> E[r^2] = 13, by quadrature over eta (law of the unconscious statistician)."""
+    _, r_mean, r_var, e_r_sq = script_moments()
+    assert r_mean == pytest.approx(oracle.expect(lambda e: 2.0 * e + 3.0, 0.0, 1.0), abs=1e-12)
+    assert r_var == pytest.approx(oracle.expect(lambda e: (2.0 * e) ** 2, 0.0, 1.0), abs=1e-12)
+    assert e_r_sq == pytest.approx(oracle.expect(lambda e: (2.0 * e + 3.0) ** 2, 0.0, 1.0), abs=1e-12)
 
 
 def test_two_moments_differ_substantially():
-    """E[r^2] is 13x larger than E[eta^2]."""
-    assert 13.0 / 1.0 == 13.0
+    """E[r^2] is 13x E[eta^2]; the printed difference is 12."""
+    e_eta_sq, _, _, e_r_sq = script_moments()
+    ratio = (oracle.expect(lambda e: (2.0 * e + 3.0) ** 2, 0.0, 1.0)
+             / oracle.expect(lambda x: x * x, 0.0, 1.0))
+    assert e_r_sq / e_eta_sq == pytest.approx(ratio, abs=1e-12)
+    assert e_r_sq - e_eta_sq == pytest.approx(12.0, abs=1e-12)
 
 
 def test_jacobian_correction():
-    """Integral over r with Jacobian d_eta = dr/2 recovers integral over eta."""
-    # E[eta^2] under eta ~ N(0,1) is 1.
-    # If we substitute eta = (r-3)/2, d_eta = dr/2:
-    #   Integral of f(eta) p(eta) d_eta = Integral of f((r-3)/2) p((r-3)/2) * (dr/2)
-    # The factor of 1/2 IS the Jacobian. Without it the integral changes.
-    #
-    # Demonstration: compute E[((r-3)/2)^2] under r ~ N(3, 4) -- this is exactly E[eta^2].
-    # E[((r-3)/2)^2] = (1/4) * E[(r-3)^2] = (1/4) * Var(r) = (1/4) * 4 = 1
-    e_eta_sq_via_r = (1.0 / 4.0) * 4.0  # using Var(r) = 4
-    assert e_eta_sq_via_r == 1.0
+    """Integral over r with Jacobian d_eta = dr/2 recovers the integral over eta.
+
+    The substituted integral of a function of eta does not depend on a shift in
+    the inverse map, so the test also checks that the induced density
+    p_eta(eta(r)) * |d eta / d r| has the script's E[r] = 3 and E[r^2] = 13.
+    """
+    e_eta_sq, r_mean, _, e_r_sq = script_moments()
+    assert substituted_integral(with_jacobian=True) == pytest.approx(e_eta_sq, abs=1e-12)
+
+    def induced_moment(power):
+        return oracle.integrate(
+            lambda r: r ** power * oracle.normal_pdf(script.eta_from_r(r), 0.0, 1.0)
+            * script.T7_JACOBIAN,
+            *R_RANGE,
+        )
+    assert induced_moment(0) == pytest.approx(1.0, abs=1e-12)
+    assert induced_moment(1) == pytest.approx(r_mean, abs=1e-12)
+    assert induced_moment(2) == pytest.approx(e_r_sq, abs=1e-12)
+
+
+def test_dropping_jacobian_doubles_the_integral():
+    """Without the Jacobian the substitution gives 2.0 (measured), not 13 and not an
+    order of magnitude: the factor is |dr / d eta| = 1 / Jacobian."""
+    without = substituted_integral(with_jacobian=False)
+    assert without == pytest.approx(2.0, abs=1e-12)
+    assert without * script.T7_JACOBIAN == pytest.approx(script_moments()[0], abs=1e-12)
