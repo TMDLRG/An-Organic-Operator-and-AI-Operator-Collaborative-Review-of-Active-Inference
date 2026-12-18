@@ -6,10 +6,12 @@ Setup:
         H = sum_i integral q(x_i) ln p(x_i, y_i | theta)    -- NO minus sign
     Standard expected energy: U[q] = -E_q[ln p].
 
-Acceptance:
-    F = U - H[q] (with the minus sign) gives the correct +0.945 (matches Test 1).
-    F = (Maren-as-written) - H[q] (without minus) gives -2.331 (wrong sign).
-    Difference is exactly 2 * |E_q[ln p]|.
+Acceptance (script functions vs. tests/oracle.py):
+    B-1 as written = -1.637723 and U = +1.637723 at uniform q.
+    F = U - H[q] = 0.944576 equals F's definition and the script's Form 2.
+    F from B-1 as written = -2.330870, below the surprisal (bound broken).
+    The gap is 2 U = 3.2754 nats, printed as 3.275 (v0.1.0 printed 3.276).
+    Negating the B-1 term gives F's definition at any q.
 
 Layer-2 caveat:
     The PDF text extraction may have lost a minus sign present in the
@@ -17,78 +19,52 @@ Layer-2 caveat:
     original Maren PDF or LaTeX source.
 """
 
-import math
 import pytest
 
-P_ETA = (0.3, 0.7)
-P_Y1_GIVEN_ETA = (0.2, 0.9)
-JOINT_Y1 = tuple(P_Y1_GIVEN_ETA[i] * P_ETA[i] for i in range(2))
+import audit_tests_v2 as script
 
+from . import oracle
 
-def H_maren_as_written(q):
-    """Maren Eqn B-1 as extracted: sum q(x) ln p(x, y) -- no minus sign."""
-    return sum(q[i] * math.log(JOINT_Y1[i]) for i in range(2))
-
-
-def U_standard(q):
-    """Standard expected energy: -E_q[ln p]."""
-    return -H_maren_as_written(q)
-
-
-def H_q_entropy(q):
-    """Shannon entropy of q."""
-    return -sum(qi * math.log(qi) for qi in q if qi > 0)
-
-
-def F_with_correct_sign(q):
-    return U_standard(q) - H_q_entropy(q)
-
-
-def F_with_b1_unrepaired(q):
-    return H_maren_as_written(q) - H_q_entropy(q)
+UNIFORM = (0.5, 0.5)
 
 
 def test_maren_as_written_negative():
-    q = (0.5, 0.5)
-    h = H_maren_as_written(q)
-    assert h < 0  # log of probabilities < 1 is negative
-    assert h == pytest.approx(-1.6377230881782976, abs=1e-12)
+    h = script.b1_as_written(UNIFORM)
+    assert h == pytest.approx(-oracle.expected_energy(UNIFORM), abs=1e-12)   # -1.6377230882
+    assert h < 0
 
 
 def test_standard_form_positive():
-    q = (0.5, 0.5)
-    u = U_standard(q)
+    u = script.expected_energy(UNIFORM)
+    assert u == pytest.approx(oracle.expected_energy(UNIFORM), abs=1e-12)    # +1.6377230882
     assert u > 0
-    assert u == pytest.approx(1.6377230881782976, abs=1e-12)
 
 
 def test_F_with_minus_matches_test1():
-    """F with the minus sign gives the same answer as Test 1's F[q] for uniform q."""
-    q = (0.5, 0.5)
-    f_correct = F_with_correct_sign(q)
-    assert f_correct == pytest.approx(0.9445759076183523, abs=1e-12)
+    """F with the minus sign equals F's definition and the script's Form 2 (KL + surprisal)."""
+    f_correct = script.F_standard(UNIFORM)
+    assert f_correct == pytest.approx(oracle.free_energy(UNIFORM), abs=1e-12)
+    assert f_correct == pytest.approx(script.F_form2(UNIFORM), abs=1e-12)
 
 
 def test_F_without_minus_is_wrong():
-    """F using Maren-as-written gives wrong sign and wrong magnitude."""
-    q = (0.5, 0.5)
-    f_wrong = F_with_b1_unrepaired(q)
-    assert f_wrong < 0
-    assert f_wrong == pytest.approx(-2.3308702687382428, abs=1e-12)
+    """F using Maren-as-written: -U - H = -2.330870, below the surprisal 0.371064."""
+    f_wrong = script.F_b1_unrepaired(UNIFORM)
+    expected = -oracle.expected_energy(UNIFORM) - oracle.entropy(UNIFORM)
+    assert f_wrong == pytest.approx(expected, abs=1e-12)
+    assert f_wrong < oracle.surprisal()
 
 
 def test_difference_is_2x_expected_energy():
-    """The two F values differ by exactly 2 * |E_q[ln p]|."""
-    q = (0.5, 0.5)
-    f_correct = F_with_correct_sign(q)
-    f_wrong = F_with_b1_unrepaired(q)
-    diff = f_correct - f_wrong
-    assert diff == pytest.approx(2 * U_standard(q), abs=1e-12)
+    """The two F values differ by 2 * E_q[-ln p(y, eta)] = 3.2754 nats (prints as 3.275)."""
+    gap = script.F_standard(UNIFORM) - script.F_b1_unrepaired(UNIFORM)
+    assert gap == pytest.approx(2 * oracle.expected_energy(UNIFORM), abs=1e-12)
+    assert f"{gap:.3f}" == "3.275"
 
 
-def test_one_minus_sign_repairs():
-    """Inserting one minus sign in B-1 converts wrong F to correct F."""
-    q = (0.5, 0.5)
-    repaired = -H_maren_as_written(q) - H_q_entropy(q)
-    correct = F_with_correct_sign(q)
-    assert repaired == pytest.approx(correct, abs=1e-12)
+@pytest.mark.parametrize("q1", [0.05, 0.5, 0.95])
+def test_one_minus_sign_repairs(q1):
+    """Inserting one minus sign in B-1 gives F's definition at any q, not only at uniform q."""
+    q = (1 - q1, q1)
+    repaired = -script.b1_as_written(q) - script.entropy_discrete(q)
+    assert repaired == pytest.approx(oracle.free_energy(q), abs=1e-12)
