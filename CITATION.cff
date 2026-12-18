@@ -1,3 +1,10 @@
+# Version and DOI refer to release v0.1.0 (git tag v0.1.0), archived on
+# Zenodo as 10.5281/zenodo.19785799 on 2026-04-26. That Zenodo record is
+# immutable. Commits after v0.1.0 (for example the strengthened pytest
+# harness and MANUSCRIPT_CORRECTIONS_DRAFT.md) are not part of it. When a
+# new release is archived, update version, date-released and the DOI below.
+# The manuscript in v0.1.0 is Manuscript_Draft_v2.md ("v2 draft"); the
+# version string used here is the release tag, not the draft number.
 cff-version: 1.2.0
 message: >-
   If you cite this manuscript, its audit chain, or the
@@ -30,8 +37,9 @@ type: software
 repository-code: "https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference"
 url: "https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference"
 license: MIT
-version: "v2-draft-2026-04-26"
+version: "v0.1.0"
 date-released: "2026-04-26"
+doi: "10.5281/zenodo.19785799"
 keywords:
   - active inference
   - variational inference
@@ -106,5 +114,10 @@ preferred-citation:
     - name: "OpenAI GPT, via the Ai Onna Custom GPT (built on the ORCHESTRATE Method)"
     - name: "OpenAI GPT, via the Jules Custom GPT (built on the ORCHESTRATE Method)"
   year: 2026
-  url: "https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference"
-  version: "v2-draft-2026-04-26"
+  doi: "10.5281/zenodo.19785799"
+  url: "https://doi.org/10.5281/zenodo.19785799"
+  repository-code: "https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference"
+  publisher:
+    name: Zenodo
+  version: "v0.1.0"
+  date-released: "2026-04-26"

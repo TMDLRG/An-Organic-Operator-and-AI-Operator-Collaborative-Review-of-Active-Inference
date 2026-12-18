@@ -5,7 +5,7 @@
 **Live UI:** https://active-inference-collaborative-review.vercel.app — interactive document viewer, audit register, math runner (all 11 tests), and active inference agents.
 **Zenodo record:** https://zenodo.org/records/19785799 (v0.1.0, archived 2026-04-26, MIT)
 **Walkthrough video** (unlisted): https://www.youtube.com/watch?v=sC7ED88Y0Ak (~12 min)
-**Manuscript:** [`Manuscript_Draft_v2.md`](Manuscript_Draft_v2.md) (1,137 lines)
+**Manuscript:** [`Manuscript_Draft_v2.md`](Manuscript_Draft_v2.md) (1,157 lines)
 **Status:** v2 draft. Layer 1 (AI-executable) of the [Audit Remediation Plan](Audit_Remediation_Plan.md) is complete. Layer 2 (human expert review) gates remain pending.
 **Authors:** Michael Polzin (organic operator) with AI co-contributors:
 - **Anthropic Claude (Opus 4.7)** — primary drafting, audit, and P0–P4 remediation across four documented sessions; see `Manuscript_Draft_v2.md` Appendix E.2.
@@ -25,11 +25,13 @@ The manuscript treats Maren's *Themesis Technical Report TR-2019-01v6* ("Derivat
 This is AI-augmented work. Provenance is documented at four levels of granularity:
 
 1. **Session-level** — the four AI sessions and their contributions (Manuscript_Draft_v2.md Appendix E.2).
-2. **Phase-level** — five phases of remediation (P0 reproducibility, P1 provenance, P2 math refinements, P3 framing, P4 v2 production), each with an OODA worksheet.
+2. **Phase-level** — five phases of remediation (P0 reproducibility, P1 provenance, P2 math refinements, P3 framing, P4 v2 production; OODA worksheets for P1–P4), plus P5, the first Layer 2 inspection (original Maren PDF; `Phase_P5_OODA.md`).
 3. **Patch-level** — 27 documented patches v1 → v2 in `v2_patches.md`.
-4. **Sentence-level** — `Provenance_Map.csv` (125 rows) tracing each substantive claim to its evidence class, source anchor, and verification method.
+4. **Sentence-level** — `Provenance_Map.csv` (145 rows) tracing each substantive claim to its evidence class, source anchor, and verification method.
 
-The reproducibility repository ([`manuscript-v2-reproducibility/`](manuscript-v2-reproducibility/)) provides 87 deterministic pytest assertions across 11 numerical demonstrations, with bit-identical reference output, a `Dockerfile`, and a CI matrix (3 OS × 3 Python versions = 9 cells).
+The reproducibility repository ([`manuscript-v2-reproducibility/`](manuscript-v2-reproducibility/)) provides 107 deterministic pytest cases across 11 numerical demonstrations plus a check of the published output, with bit-identical reference output, a `Dockerfile`, and a CI matrix (3 OS × 3 Python versions = 9 cells). The pytest cases import the script that prints the published numbers and compare it with independently computed values (exact enumeration, 40-digit logarithms, quadrature), so a wrong formula in the script fails them.
+
+Statements in `Manuscript_Draft_v2.md` that the suite now contradicts, or that are out of date, are listed with proposed replacement text in [`MANUSCRIPT_CORRECTIONS_DRAFT.md`](MANUSCRIPT_CORRECTIONS_DRAFT.md). The manuscript itself is unchanged since v0.1.0.
 
 ---
 
@@ -39,40 +41,67 @@ The reproducibility repository ([`manuscript-v2-reproducibility/`](manuscript-v2
 .
 ├── README.md                            (this file)
 ├── LICENSE                              (MIT)
+├── CITATION.cff                         (citation metadata; DOI of the v0.1.0 archive)
+├── .zenodo.json                         (Zenodo deposit metadata)
 ├── .gitignore
-├── .github/workflows/ci.yml             (top-level CI; runs reproducibility suite)
+├── .gitmodules                          (declares the jido submodule)
+├── .github/workflows/
+│   ├── ci.yml                           (top-level CI; runs reproducibility suite)
+│   └── ui-build.yml                     (UI typecheck + production build)
 │
 ├── Manuscript_Draft_v2.md               ← THE MANUSCRIPT (start here)
+├── MANUSCRIPT_CORRECTIONS_DRAFT.md      (proposed corrections for a future version; not applied)
 ├── Manuscript_Draft_v1.md               (historical first draft, preserved)
 ├── Manuscript_Draft_v1_Audit.md         (audit-of-audit performed on v1)
+├── Revision Research and Test Notes.txt (prior audit-session deliverable)
 │
-├── Audit_Remediation_Plan.md            (4-phase plan: P0–P4)
+├── Audit_Remediation_Plan.md            (remediation plan: P0–P4 and Layer 2)
 ├── Phase_P1_OODA.md                     (provenance phase OODA worksheet)
 ├── Phase_P2_OODA.md                     (math refinements OODA worksheet)
 ├── Phase_P3_OODA.md                     (title and framing OODA worksheet)
 ├── Phase_P4_OODA.md                     (v2 production OODA worksheet)
+├── Phase_P5_OODA.md                     (Layer 2 §6 settlement: original Maren PDF)
 │
 ├── v2_patches.md                        (27 documented v1 → v2 patches)
-├── Provenance_Map.csv                   (125-row sentence-level claim trace)
+├── Provenance_Map.csv                   (145-row sentence-level claim trace)
 │
 ├── Layer2_Inspection_Specs.md           (8 primary-source inspection specs for human reviewers)
 ├── Pre_Publication_Checklist.md         (venue-by-venue compliance gates)
 ├── FILE_RENAMING_LOG.md                 (source-file rename audit trail)
 │
+├── Codex_Verification_and_UI_Prompt.md  (delegation brief for verification + UI work)
+├── Codex_Phase1_Verification_Report.md  (Phase 1 verification results)
+├── Codex_Phase2_UI_Report.md            (Phase 2 UI construction report)
+├── UAT_QA_Report.md                     (UI acceptance / QA pass)
+├── verify_e1_e15.py                     (Phase 1 check of E1–E15 against the Maren text; needs the
+│                                         non-redistributed source text)
+├── verify_phase15_consistency.py        (Phase 1.5 cross-source consistency checks)
+├── verify_provenance_sample.py          (Phase 1.4 seeded 20-row sample of Provenance_Map.csv)
 ├── audit_tests.py                       (legacy v1 test script; superseded by v2 suite)
+│
+├── AGENTS.md                            (agent-framework policy: Jido is mandatory)
+├── jido/                                (git submodule: agentjido/jido; run
+│                                         `git submodule update --init` to fetch it)
+├── knowledgebase/                       (curated Jido reference notes; see knowledgebase/ReadmeAI.MD)
+├── ui/                                  (Next.js UI: document viewer, audit register, math runner,
+│                                         agents; see ui/README.md)
+│
 └── manuscript-v2-reproducibility/       (the deterministic reproducibility repo)
     ├── README.md                        (run instructions + acceptance criteria)
     ├── LICENSE                          (MIT)
     ├── Dockerfile                       (pinned Python 3.12.10)
-    ├── requirements.txt
-    ├── audit_tests_v2.py                (main test script; no RNG; deterministic)
+    ├── requirements.txt                 (exact pytest pin; no numpy)
+    ├── audit_tests_v2.py                (main test script; no RNG; deterministic; importable)
     ├── reference_output.txt             (bit-identical expected output)
+    ├── .gitattributes                   (forces LF line endings)
     ├── .github/workflows/ci.yml         (CI within the subdir, mirrored at repo root)
     └── tests/
+        ├── oracle.py                    (independent reference values; not a test file)
+        ├── test_00_published_output.py  (script output == reference; all verdicts PASS)
         ├── test_01_discrete.py
         ├── test_02_bad_posterior.py
         ├── test_03_support_mismatch.py
-        ├── test_04_gaussian_mc.py
+        ├── test_04_gaussian_conjugate.py  (was test_04_gaussian_mc.py; no Monte Carlo)
         ├── test_05_sign_falsification.py
         ├── test_06_L_expansion.py
         ├── test_07_measure_transformation.py
@@ -103,7 +132,7 @@ The audit's findings (E1–E10 in `Manuscript_Draft_v2.md` Appendix D) cite spec
 git clone https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference.git
 cd An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference/manuscript-v2-reproducibility
 
-# Install dependencies (numpy and pytest only; main script needs neither)
+# Install dependencies (pytest only, exact pin; the main script needs only the standard library)
 pip install -r requirements.txt
 
 # Run the deterministic test suite
@@ -113,14 +142,14 @@ python audit_tests_v2.py
 python audit_tests_v2.py > out.txt && diff out.txt reference_output.txt
 echo "Exit code: $?"   # should be 0
 
-# Run the per-test pytest harness (87 assertions across 11 tests)
+# Run the pytest harness (107 cases: 11 tests plus a check of the published output)
 pytest tests/ -v
 ```
 
-For full cross-platform reproducibility:
+For full cross-platform reproducibility (from the same `manuscript-v2-reproducibility/` folder):
 
 ```bash
-docker build -t aoaiop-tests manuscript-v2-reproducibility/
+docker build -t aoaiop-tests .
 docker run --rm aoaiop-tests
 ```
 
@@ -155,13 +184,13 @@ This repository is the **AI-layer asymptote** of what is achievable without expe
 
 ## Citation
 
-If you cite this work in progress, please cite by repository URL and commit hash:
+Please cite the archived release (preprint, v0.1.0, Zenodo):
 
-> Polzin, M., with Anthropic Claude (Opus 4.7), OpenAI GPT — accessed via the *Ai Onna* and *Jules* Custom GPTs, both built on the **ORCHESTRATE Method** — and TMDLRG (2026). *An Organic Operator and AI Operator Collaborative Review of Active Inference Free Energy Minimization: Reviewable Foundations, Reproducible Tests, and Open Tensions.* GitHub repository, https://github.com/TMDLRG/An-Organic-Operator-and-AI-Operator-Collaborative-Review-of-Active-Inference, commit [hash].
+> Polzin, M., with Anthropic Claude (Opus 4.7), OpenAI GPT — accessed via the *Ai Onna* and *Jules* Custom GPTs, both built on the **ORCHESTRATE Method** — and TMDLRG (2026). *An Organic Operator and AI Operator Collaborative Review of Active Inference Free Energy Minimization: Reviewable Foundations, Reproducible Tests, and Open Tensions* (v0.1.0) [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.19785799
 >
 > ORCHESTRATE Method reference: *ORCHESTRATE — Prompting for Professional AI Outputs.* Amazon: https://www.amazon.com/ORCHESTRATE-Prompting-Professional-AI-Outputs/dp/B0G2BJKDM6
 
-A formal citation will be added when a preprint or DOI is minted (see `Pre_Publication_Checklist.md` §1–§2).
+The v0.1.0 Zenodo record is archived and does not change. Work committed after it (for example the strengthened test harness and `MANUSCRIPT_CORRECTIONS_DRAFT.md`) is not part of that record; to cite it before a new release is archived, add the repository URL and commit hash. Machine-readable metadata is in [`CITATION.cff`](CITATION.cff).
 
 ## Reporting issues
 
@@ -171,4 +200,4 @@ Please open a GitHub issue. Substantive critique of the audit is welcome — see
 
 See `Manuscript_Draft_v2.md` Dedication for full acknowledgments. None of the people or institutions named has reviewed or approved this draft.
 
-— Last updated: 2026-04-25
+— Last updated: 2026-12-18
